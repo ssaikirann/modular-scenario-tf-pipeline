@@ -65,11 +65,9 @@ jobs:
 
       - name: Terraform Plan
         id: plan
-        env:
-          TF_VAR_application_name: "myapp"
-        run: terraform plan -input=false -no-color -out=tfplan
-        # If using a tfvars file, add: -var-file="environments/dev.tfvars"
+        run: terraform plan -input=false -no-color -var-file="environment/dev.terraform.tfvars" -out=tfplan
 
       - name: Terraform Apply
         if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
         run: terraform apply -input=false -auto-approve tfplan
+
