@@ -33,7 +33,7 @@ go test -v -timeout 30m
 2. Load the variables-Client ID, Tenant ID, Subscription ID
 3. Login with OIDC
 az ad app federated-credential create \
-  --id "e31b2062-8bf2-407a-b30f-71c0e87d6a02" \
+  --id "YOUR_CLIENTID" \
   --parameters '{
     "name": "github-actions-dev",
     "issuer": "https://token.actions.githubusercontent.com",
@@ -44,4 +44,19 @@ az ad app federated-credential create \
     ]
   }'
 
-4. 
+4. Assign Storage Blob Data Contributor to Your Service Principal
+# 1. Get the Object ID of your GitHub Actions App Registration's Service Principal
+SP_OBJECT_ID=$(az ad sp show --id "<YOUR_AZURE_CLIENT_ID>" --query id -o tsv)
+
+# 2. Get the Resource ID of your Terraform state Storage Account
+SA_ID=$(az storage account show \
+  --name "<YOUR_TFSTATE_SA>" \
+  --resource-group "<YOUR_TFSTATE_RG>" \
+  --query id -o tsv)
+
+# 3. Assign the "Storage Blob Data Contributor" role on the Storage Account
+az role assignment create \
+  --assignee-object-id "$SP_OBJECT_ID" \
+  --assignee-principal-type ServicePrincipal \
+  --role "Storage Blob Data Contributor" \
+  --scope "$SA_ID"
