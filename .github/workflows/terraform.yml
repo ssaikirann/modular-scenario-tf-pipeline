@@ -67,7 +67,7 @@ jobs:
         id: plan
         env:
           TF_VAR_application_name: "myapp"
-        run: terraform plan input=false -no-color -out=tfplan
+        run: terraform plan -input=false -no-color -out=tfplan
         # If using a tfvars file, add: -var-file="environments/dev.tfvars"
 
       - name: Terraform Apply
