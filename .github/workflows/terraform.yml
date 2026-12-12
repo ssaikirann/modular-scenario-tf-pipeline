@@ -47,7 +47,12 @@ jobs:
       - name: 1. Checkout Repository
         uses: actions/checkout@v4
 
-      - name: 2. Format, Module Validate & TFLint
+      - name: 2. Setup Terraform
+        uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: "1.9.8"
+
+      - name: 3. Format, Module Validate, TFLint & Trivy Security Scan
         run: |
           terraform fmt -check -recursive
           terraform init -backend=false
@@ -55,16 +60,8 @@ jobs:
           curl -s https://raw.githubusercontent.com/terraform-linters/tflint/master/install_linux.sh | bash
           tflint --init
           tflint --recursive --format compact
-
-      - name: 3. Security Scan (Trivy)
-        uses: aquasecurity/trivy-action@v0.36.0
-        with:
-          scan-type: "config"
-          scan-ref: "."
-          tf-vars: "environment/dev.terraform.tfvars"
-          trivyignores: ".trivyignore"
-          severity: "CRITICAL,HIGH"
-          exit-code: "1"
+          command -v trivy >/dev/null 2>&1 || curl -sfL https://raw.githubusercontent.com/aquasecurity/trivy/main/contrib/install.sh | sudo sh -s -- -b /usr/local/bin
+          trivy config . --tf-vars environment/dev.terraform.tfvars --ignorefile .trivyignore --severity CRITICAL,HIGH --exit-code 1
 
   terraform:
     name: Terraform Plan, Apply & Idempotency Check
