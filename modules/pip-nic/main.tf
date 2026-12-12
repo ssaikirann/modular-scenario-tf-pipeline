@@ -15,6 +15,6 @@ resource "azurerm_network_interface" "vm1" {
     name                          = "primary"
     subnet_id                     = var.subnet_id
     private_ip_address_allocation = "Dynamic"
-    # public_ip_address_id          = azurerm_public_ip.vm1.id
+    public_ip_address_id          = azurerm_public_ip.vm1.id
   }
 }
