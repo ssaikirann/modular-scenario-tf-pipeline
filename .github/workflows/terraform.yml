@@ -34,6 +34,50 @@ env:
   TF_WORKING_DIR: "."
 
 jobs:
+
+  terratest:
+    name: Terratest
+    needs: terraform
+    if: github.event_name != 'workflow_dispatch' || github.event.inputs.action == 'plan-and-apply'
+    runs-on: ubuntu-latest
+    environment: dev
+
+    defaults:
+      run:
+        working-directory: terratest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Azure Login (OIDC)
+        uses: azure/login@v2
+        with:
+          client-id: ${{ secrets.AZURE_CLIENT_ID }}
+          tenant-id: ${{ secrets.AZURE_TENANT_ID }}
+          subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
+          enable-AzPSSession: false
+
+      - name: Setup Terraform
+        uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: "1.9.8"
+          terraform_wrapper: false
+
+      - name: Setup Go
+        uses: actions/setup-go@v5
+        with:
+          go-version-file: terratest/go.mod
+          cache-dependency-path: terratest/go.sum
+
+      - name: Run Terratest
+        env:
+          TFSTATE_RG: ${{ secrets.TFSTATE_RG }}
+          TFSTATE_SA: ${{ secrets.TFSTATE_SA }}
+          TFSTATE_CONTAINER: ${{ secrets.TFSTATE_CONTAINER }}
+        run: go test -v -timeout 30m ./...
+
+        
   static-checks:
     name: Lint, Module Validate & Security Checks
     if: github.event_name != 'workflow_dispatch' || github.event.inputs.action == 'plan-and-apply'
@@ -44,24 +88,41 @@ jobs:
         working-directory: ${{ env.TF_WORKING_DIR }}
 
     steps:
-      - name: 1. Checkout Repository
+      - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: 2. Setup Terraform
+      - name: Setup Terraform
         uses: hashicorp/setup-terraform@v3
         with:
           terraform_version: "1.9.8"
 
-      - name: 3. Format, Module Validate, TFLint & Trivy Security Scan
+      - name: Terraform Format Check
+        run: terraform fmt -check -recursive
+
+      - name: Module & Configuration Validate
         run: |
-          terraform fmt -check -recursive
           terraform init -backend=false
           terraform validate
-          curl -s https://raw.githubusercontent.com/terraform-linters/tflint/master/install_linux.sh | bash
+
+      - name: Setup TFLint
+        uses: terraform-linters/setup-tflint@v4
+        with:
+          tflint_version: "v0.54.0"
+
+      - name: Init & Run TFLint (Root + Modules)
+        run: |
           tflint --init
           tflint --recursive --format compact
-          command -v trivy >/dev/null 2>&1 || curl -sfL https://raw.githubusercontent.com/aquasecurity/trivy/main/contrib/install.sh | sudo sh -s -- -b /usr/local/bin
-          trivy config . --tf-vars environment/dev.terraform.tfvars --ignorefile .trivyignore --severity CRITICAL,HIGH --exit-code 1
+
+      - name: Security Scan (Trivy / tfsec)
+        uses: aquasecurity/trivy-action@v0.36.0
+        with:
+          scan-type: "config"
+          scan-ref: "."
+          tf-vars: "environment/dev.terraform.tfvars"
+          trivyignores: ".trivyignore"
+          severity: "CRITICAL,HIGH"
+          exit-code: "1"
 
   terraform:
     name: Terraform Plan, Apply & Idempotency Check
@@ -125,48 +186,6 @@ jobs:
             echo "Terraform plan failed with error code $EXIT_CODE"
             exit $EXIT_CODE
           fi
-
-  terratest:
-    name: Terratest
-    needs: terraform
-    if: github.event_name != 'workflow_dispatch' || github.event.inputs.action == 'plan-and-apply'
-    runs-on: ubuntu-latest
-    environment: dev
-
-    defaults:
-      run:
-        working-directory: terratest
-
-    steps:
-      - name: Checkout repository
-        uses: actions/checkout@v4
-
-      - name: Azure Login (OIDC)
-        uses: azure/login@v2
-        with:
-          client-id: ${{ secrets.AZURE_CLIENT_ID }}
-          tenant-id: ${{ secrets.AZURE_TENANT_ID }}
-          subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
-          enable-AzPSSession: false
-
-      - name: Setup Terraform
-        uses: hashicorp/setup-terraform@v3
-        with:
-          terraform_version: "1.9.8"
-          terraform_wrapper: false
-
-      - name: Setup Go
-        uses: actions/setup-go@v5
-        with:
-          go-version-file: terratest/go.mod
-          cache-dependency-path: terratest/go.sum
-
-      - name: Run Terratest
-        env:
-          TFSTATE_RG: ${{ secrets.TFSTATE_RG }}
-          TFSTATE_SA: ${{ secrets.TFSTATE_SA }}
-          TFSTATE_CONTAINER: ${{ secrets.TFSTATE_CONTAINER }}
-        run: go test -v -timeout 30m ./...
 
   destroy:
     name: Terraform Destroy (Manual)
