@@ -32,6 +32,9 @@ go test -v -timeout 30m
 1. Configure the .github/workflows/terraform.yml
 2. Load the variables-Client ID, Tenant ID, Subscription ID
 3. Login with OIDC
+Passwordless Authentication (GitHub OIDC → Azure)
+Configured OIDC Login: Replaced static client secrets with short-lived OpenID Connect (OIDC) tokens (permissions: id-token: write, ARM_USE_OIDC: "true", and azure/login@v2), authenticated via federated credentials scoped to your dev environment.
+Enabled Entra ID Backend Auth: Updated terraform init with -backend-config="use_oidc=true" and -backend-config="use_azuread_auth=true" so Terraform authenticates to the remote state storage account (st0qfdjp) via Entra ID instead of storage access keys.
 az ad app federated-credential create \
   --id "YOUR_CLIENTID" \
   --parameters '{
@@ -60,3 +63,11 @@ az role assignment create \
   --assignee-principal-type ServicePrincipal \
   --role "Storage Blob Data Contributor" \
   --scope "$SA_ID"
+
+
+5. Automated Non-Interactive plan and apply
+Eliminated Interactive Hangs: Added -input=false to both terraform plan and terraform apply so the runner never stalls waiting for stdin.
+Fixed Variable File Path: Pointed -var-file to the exact path in your repository (environment/dev.terraform.tfvars) and saved the plan artifact (-out=tfplan) so terraform apply executes the exact planned changes on main.
+
+6. Resolved Microsoft Graph / Entra ID Permissions
+Authorized Directory Operations: Resolved the 403 Authorization_RequestDenied error in module.entra_ssh_rbac by granting the Service Principal Microsoft Graph permissions (User.Read.All and Group.ReadWrite.All with admin consent) so it can look up Entra ID users and create the remote-access-users security group during deployment.
