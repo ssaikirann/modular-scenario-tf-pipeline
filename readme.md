@@ -71,3 +71,28 @@ Fixed Variable File Path: Pointed -var-file to the exact path in your repository
 
 6. Resolved Microsoft Graph / Entra ID Permissions
 Authorized Directory Operations: Resolved the 403 Authorization_RequestDenied error in module.entra_ssh_rbac by granting the Service Principal Microsoft Graph permissions (User.Read.All and Group.ReadWrite.All with admin consent) so it can look up Entra ID users and create the remote-access-users security group during deployment.
+
+7. Assign Both Roles via Azure CLI
+SP_OBJECT_ID="0438364b-4c21-4f77-a376-8bf8a95f3913"
+SUBSCRIPTION_ID=$(az account show --query id -o tsv)
+
+# 1. Grant "Role Based Access Control Administrator" (or "User Access Administrator") on the subscription
+#    so Terraform can assign "Virtual Machine User Login" on the VM
+az role assignment create \
+  --assignee-object-id "$SP_OBJECT_ID" \
+  --assignee-principal-type ServicePrincipal \
+  --role "Role Based Access Control Administrator" \
+  --scope "/subscriptions/$SUBSCRIPTION_ID"
+
+# 2. Grant "Key Vault Secrets Officer" on kv-myapp-dev-ztpkhd
+#    so Terraform can read/create/update ssh-private-key and ssh-public-key
+KV_ID=$(az keyvault show \
+  --name "kv-myapp-dev-ztpkhd" \
+  --resource-group "rg-myapp-dev-ztpkhd" \
+  --query id -o tsv)
+
+az role assignment create \
+  --assignee-object-id "$SP_OBJECT_ID" \
+  --assignee-principal-type ServicePrincipal \
+  --role "Key Vault Secrets Officer" \
+  --scope "$KV_ID"
