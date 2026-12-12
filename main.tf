@@ -72,7 +72,7 @@ module "nsg" {
 module "vm_nic" {
   source = "./modules/pip-nic"
 
-  name                = "pip-nic-${local.environment_prefix}"
+  name                = "${local.environment_prefix}"
   location            = azurerm_resource_group.rg.location
   resource_group_name = azurerm_resource_group.rg.name
   subnet_id           = module.subnets.subnet_ids["snet-alpha"]
