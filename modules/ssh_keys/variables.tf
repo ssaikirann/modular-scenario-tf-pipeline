@@ -27,7 +27,7 @@ variable "secret_expiration_date" {
   default     = "2027-12-12T00:00:00Z"
 
   validation {
-    condition     = can(formatdate("RFC3339", var.secret_expiration_date))
+    condition     = can(formatdate("YYYY-MM-DD", var.secret_expiration_date))
     error_message = "secret_expiration_date must be a valid RFC3339 timestamp string (e.g., 2027-12-12T00:00:00Z)."
   }
 }

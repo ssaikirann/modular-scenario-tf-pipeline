@@ -56,15 +56,18 @@ module "subnets" {
 # 3. Network Security Group (attached to alpha subnet)
 
 module "nsg" {
-  source              = "./modules/nsg"
-  name                = "nsg-vm-${local.environment_prefix}"
-  location            = azurerm_resource_group.rg.location
-  resource_group_name = azurerm_resource_group.rg.name
-  associate_subnet    = true
-  subnet_id           = module.subnets.subnet_ids["snet-alpha"]
-  security_rules      = var.security_rules
-  tags                = local.tags
+  source               = "./modules/nsg"
+  name                 = "nsg-vm-${local.environment_prefix}"
+  location             = azurerm_resource_group.rg.location
+  resource_group_name  = azurerm_resource_group.rg.name
+  associate_subnet     = true
+  subnet_id            = module.subnets.subnet_ids["snet-alpha"]
+  associate_nic        = true
+  network_interface_id = module.vm_nic.nic_id
+  security_rules       = var.security_rules
+  tags                 = local.tags
 }
+
 
 
 

@@ -45,3 +45,12 @@ variable "security_rules" {
   default = {}
 }
 
+variable "associate_nic" {
+  type    = bool
+  default = false
+}
+
+variable "network_interface_id" {
+  type    = string
+  default = null
+}
