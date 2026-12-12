@@ -44,37 +44,25 @@ jobs:
         working-directory: ${{ env.TF_WORKING_DIR }}
 
     steps:
-      - name: Checkout repository
+      - name: 1. Checkout Repository
         uses: actions/checkout@v4
 
-      - name: Setup Terraform
-        uses: hashicorp/setup-terraform@v3
-        with:
-          terraform_version: "1.9.8"
-
-      - name: Terraform Format Check
-        run: terraform fmt -check -recursive
-
-      - name: Module & Configuration Validate
+      - name: 2. Format, Module Validate & TFLint
         run: |
+          terraform fmt -check -recursive
           terraform init -backend=false
           terraform validate
-
-      - name: Setup TFLint
-        uses: terraform-linters/setup-tflint@v4
-        with:
-          tflint_version: "v0.54.0"
-
-      - name: Init & Run TFLint (Root + Modules)
-        run: |
+          curl -s https://raw.githubusercontent.com/terraform-linters/tflint/master/install_linux.sh | bash
           tflint --init
           tflint --recursive --format compact
 
-      - name: Security Scan (Trivy / tfsec)
+      - name: 3. Security Scan (Trivy)
         uses: aquasecurity/trivy-action@v0.36.0
         with:
           scan-type: "config"
           scan-ref: "."
+          tf-vars: "environment/dev.terraform.tfvars"
+          trivyignores: ".trivyignore"
           severity: "CRITICAL,HIGH"
           exit-code: "1"
 

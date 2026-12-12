@@ -11,6 +11,11 @@ resource "azurerm_storage_account" "sa" {
   default_to_oauth_authentication = true
 
   tags = var.tags
+
+  network_rules {
+    default_action = "Deny"
+    bypass         = ["AzureServices"]
+  }
 }
 
 resource "azurerm_storage_container" "containers" {
