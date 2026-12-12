@@ -6,11 +6,11 @@ resource "azurerm_linux_virtual_machine" "vm" {
   admin_username        = var.admin_username
   network_interface_ids = var.network_interface_ids
 
-  lifecycle {
-    ignore_changes = [
-      vm_agent_platform_updates_enabled
-    ]
-  }
+  # lifecycle {
+  #   ignore_changes = [
+  #     vm_agent_platform_updates_enabled
+  #   ]
+  # }
 
   identity {
     type = "SystemAssigned"
