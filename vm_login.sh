@@ -6,7 +6,7 @@ SUBSCRIPTION_ID="${SUBSCRIPTION_ID:-e2ce07b9-11b4-4c6f-a2ec-9e1511fb7ea5}"
 VAULT_NAME="${VAULT_NAME:-kv-myapp-dev-ztpkhd}"
 SECRET_NAME="${SECRET_NAME:-ssh-private-key}"
 VM_USER="${VM_USER:-azureuser}"
-VM_HOST="${VM_HOST:-20.228.130.226}"
+VM_HOST="${VM_HOST:-52.152.223.64}"
 SSH_PORT="${SSH_PORT:-22}"
 FORCE_AZ_LOGIN="${FORCE_AZ_LOGIN:-false}"
 

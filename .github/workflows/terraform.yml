@@ -267,15 +267,24 @@ jobs:
 
       - name: Write Deployment & Idempotency Summary
         if: always()
+        env:
+          GITHUB_REF_NAME_FULL: ${{ github.ref }}
+          EVENT_NAME: ${{ github.event_name }}
+          PLAN_OUTCOME: ${{ steps.plan.outcome }}
+          APPLY_OUTCOME: ${{ steps.apply.outcome }}
+          IDEMP_OUTCOME: ${{ steps.idempotency.outcome }}
+          PLAN_ARTIFACT: tfplan-dev-${{ github.run_id }}
+          STATE_CONTAINER: ${{ secrets.TFSTATE_CONTAINER }}
         run: |
           set -euo pipefail
+
           IS_MAIN_PUSH="false"
-          if [ "${{ github.ref }}" = "refs/heads/main" ] && [ "${{ github.event_name }}" != "pull_request" ]; then
+          if [ "$GITHUB_REF_NAME_FULL" = "refs/heads/main" ] && [ "$EVENT_NAME" != "pull_request" ]; then
             IS_MAIN_PUSH="true"
           fi
 
-          APPLY_STATUS="${{ steps.apply.outcome }}"
-          IDEMP_STATUS="${{ steps.idempotency.outcome }}"
+          APPLY_STATUS="$APPLY_OUTCOME"
+          IDEMP_STATUS="$IDEMP_OUTCOME"
           if [ "$IS_MAIN_PUSH" != "true" ]; then
             APPLY_STATUS="skipped (PR / non-main)"
             IDEMP_STATUS="skipped (PR / non-main)"
@@ -286,14 +295,14 @@ jobs:
             echo ""
             echo "| Stage | Status | Notes |"
             echo "| :--- | :--- | :--- |"
-            echo "| Plan | \`${{ steps.plan.outcome }}\` | Artifact: \`tfplan-dev-${{ github.run_id }}\` |"
-            echo "| Apply | \`${APPLY_STATUS}\` | Ref: \`${{ github.ref }}\` |"
+            echo "| Plan | \`${PLAN_OUTCOME}\` | Artifact: \`${PLAN_ARTIFACT}\` |"
+            echo "| Apply | \`${APPLY_STATUS}\` | Ref: \`${GITHUB_REF_NAME_FULL}\` |"
             echo "| Idempotency | \`${IDEMP_STATUS}\` | Zero-diff check (\`-detailed-exitcode\`) |"
 
-            if [ "${{ steps.apply.outcome }}" = "failure" ] || [ "${{ steps.idempotency.outcome }}" = "failure" ]; then
+            if [ "$APPLY_OUTCOME" = "failure" ] || [ "$IDEMP_OUTCOME" = "failure" ]; then
               echo ""
               echo "### Rollback & Break-Glass Steps"
-              echo "1. **Inspect State & Azure Activity:** Check the failed step logs above, verify whether a Terraform state lease/lock is still held on storage container \`${{ secrets.TFSTATE_CONTAINER }}\`, and review recent Azure Activity Log events in \`dev\`."
+              echo "1. **Inspect State & Azure Activity:** Check the failed step logs above, verify whether a Terraform state lease/lock is still held on storage container \`${STATE_CONTAINER}\`, and review recent Azure Activity Log events in \`dev\`."
               echo "2. **Revert Code Changes (Rollback):** If \`Terraform Apply\` partially applied bad changes or \`Idempotency Check\` caught non-idempotent/drifting config, revert the commit on \`main\` via a revert PR/commit so Git and Azure converge cleanly."
               echo "3. **Break-Glass Recovery:** If an urgent hotfix or manual state reconciliation is required before the next pipeline run, authenticate with Azure CLI/OIDC in an emergency break-glass session, inspect \`terraform state list\` and \`terraform plan -var-file=\"environment/dev.terraform.tfvars\"\`, and avoid running full \`destroy\` against shared \`dev\` unless intentionally decommissioning the environment."
             fi
