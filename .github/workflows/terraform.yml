@@ -35,7 +35,7 @@ env:
 
 jobs:
   static-checks:
-    name: Static Check (${{ matrix.check }})
+    name: ${ matrix.check }
     if: github.event_name != 'workflow_dispatch' || github.event.inputs.action == 'plan-and-apply'
     runs-on: ubuntu-latest
     strategy:
