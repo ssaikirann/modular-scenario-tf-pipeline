@@ -58,11 +58,11 @@ variable "security_rules" {
   default = {}
 }
 
-variable "bastion_name" {
-  type        = string
-  description = "Name of the Azure Bastion host."
-  default     = "bastion-vm1"
-}
+# variable "bastion_name" {
+#   type        = string
+#   description = "Name of the Azure Bastion host."
+#   default     = "bastion-vm1"
+# }
 
 variable "vm_size" {
   type        = string

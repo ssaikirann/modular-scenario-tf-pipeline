@@ -3,10 +3,10 @@ variable "bastion_name" {
   description = "The name of the Azure Bastion host."
 }
 
-variable "pip_name" {
-  type        = string
-  description = "The name of the Public IP address associated with the Azure Bastion host."
-}
+# variable "pip_name" {
+#   type        = string
+#   description = "The name of the Public IP address associated with the Azure Bastion host."
+# }
 
 variable "location" {
   type        = string
@@ -23,14 +23,14 @@ variable "bastion_subnet_id" {
   description = "The resource ID of the subnet dedicated to Azure Bastion (must be named 'AzureBastionSubnet')."
 }
 
-variable "sku" {
-  type        = string
-  default     = "Basic"
-  description = "The SKU of the Azure Bastion host. Possible values are 'Basic' or 'Standard' (required for native client support and SSH tunneling)."
-}
+# variable "sku" {
+#   type        = string
+#   default     = "Basic"
+#   description = "The SKU of the Azure Bastion host. Possible values are 'Basic' or 'Standard' (required for native client support and SSH tunneling)."
+# }
 
-variable "tags" {
-  type        = map(string)
-  default     = {}
-  description = "A mapping of tags to assign to the Azure Bastion resources."
-}
+# variable "tags" {
+#   type        = map(string)
+#   default     = {}
+#   description = "A mapping of tags to assign to the Azure Bastion resources."
+# }

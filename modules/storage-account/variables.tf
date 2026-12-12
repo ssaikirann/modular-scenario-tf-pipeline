@@ -42,11 +42,11 @@ variable "access_tier" {
   default     = "Hot"
 }
 
-variable "shared_access_key_enabled" {
-  description = "Whether shared access keys are permitted for the storage account."
-  type        = bool
-  default     = true
-}
+# variable "shared_access_key_enabled" {
+#   description = "Whether shared access keys are permitted for the storage account."
+#   type        = bool
+#   default     = true
+# }
 
 variable "container_names" {
   description = "Optional list of blob containers to create inside the storage account."
