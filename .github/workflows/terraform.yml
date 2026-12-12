@@ -26,6 +26,10 @@ permissions:
   id-token: write   # Required for Azure OIDC login
   contents: read    # Required to checkout repository
 
+concurrency:
+  group: terraform-dev-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 env:
   ARM_CLIENT_ID: ${{ secrets.AZURE_CLIENT_ID }}
   ARM_TENANT_ID: ${{ secrets.AZURE_TENANT_ID }}
@@ -204,11 +208,28 @@ jobs:
             -var-file="environment/dev.terraform.tfvars" \
             -out=tfplan
 
+      - name: Upload Terraform Plan Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: tfplan-dev-${{ github.run_id }}
+          path: ${{ env.TF_WORKING_DIR }}/tfplan
+          retention-days: 5
+          if-no-files-found: error
+
+      - name: Download Terraform Plan Artifact
+        id: download_plan
+        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+        uses: actions/download-artifact@v4
+        with:
+          name: tfplan-dev-${{ github.run_id }}
+          path: ${{ env.TF_WORKING_DIR }}
+
       - name: Terraform Apply
+        id: apply
         if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
         run: |
           set -euo pipefail
-          echo "Applying saved plan (tfplan) to dev environment..."
+          echo "Applying verified plan artifact (tfplan) to dev environment..."
           terraform apply \
             -input=false \
             -no-color \
@@ -216,6 +237,7 @@ jobs:
             tfplan
 
       - name: Idempotency Check (Zero-Diff Plan)
+        id: idempotency
         if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
         run: |
           echo "Running post-apply idempotency check (-detailed-exitcode)..."
@@ -242,6 +264,58 @@ jobs:
               exit "$EXIT_CODE"
               ;;
           esac
+
+      - name: Write Deployment & Idempotency Summary
+        if: always()
+        run: |
+          set -euo pipefail
+          IS_MAIN_PUSH="false"
+          if [ "${{ github.ref }}" = "refs/heads/main" ] && [ "${{ github.event_name }}" != "pull_request" ]; then
+            IS_MAIN_PUSH="true"
+          fi
+
+          APPLY_STATUS="${{ steps.apply.outcome }}"
+          IDEMP_STATUS="${{ steps.idempotency.outcome }}"
+          if [ "$IS_MAIN_PUSH" != "true" ]; then
+            APPLY_STATUS="skipped (PR / non-main)"
+            IDEMP_STATUS="skipped (PR / non-main)"
+          fi
+
+          {
+            echo "## Terraform Azure Deployment Summary (\`dev\`)"
+            echo ""
+            echo "| Stage | Status | Notes |"
+            echo "| :--- | :--- | :--- |"
+            echo "| Plan | \`${{ steps.plan.outcome }}\` | Artifact: \`tfplan-dev-${{ github.run_id }}\` |"
+            echo "| Apply | \`${APPLY_STATUS}\` | Ref: \`${{ github.ref }}\` |"
+            echo "| Idempotency | \`${IDEMP_STATUS}\` | Zero-diff check (\`-detailed-exitcode\`) |"
+
+            if [ "${{ steps.apply.outcome }}" = "failure" ] || [ "${{ steps.idempotency.outcome }}" = "failure" ]; then
+              echo ""
+              echo "### Rollback & Break-Glass Steps"
+              echo "1. **Inspect State & Azure Activity:** Check the failed step logs above, verify whether a Terraform state lease/lock is still held on storage container \`${{ secrets.TFSTATE_CONTAINER }}\`, and review recent Azure Activity Log events in \`dev\`."
+              echo "2. **Revert Code Changes (Rollback):** If \`Terraform Apply\` partially applied bad changes or \`Idempotency Check\` caught non-idempotent/drifting config, revert the commit on \`main\` via a revert PR/commit so Git and Azure converge cleanly."
+              echo "3. **Break-Glass Recovery:** If an urgent hotfix or manual state reconciliation is required before the next pipeline run, authenticate with Azure CLI/OIDC in an emergency break-glass session, inspect \`terraform state list\` and \`terraform plan -var-file=\"environment/dev.terraform.tfvars\"\`, and avoid running full \`destroy\` against shared \`dev\` unless intentionally decommissioning the environment."
+            fi
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Failure Notification Alert
+        if: failure()
+        env:
+          ALERT_WEBHOOK_URL: ${{ secrets.ALERT_WEBHOOK_URL }}
+        run: |
+          set -euo pipefail
+          RUN_URL="${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}"
+          MSG="Terraform workflow failed in '${{ github.repository }}' (ref: ${{ github.ref }}, actor: ${{ github.actor }}). Run: ${RUN_URL}"
+          echo "ALERT: ${MSG}"
+
+          if [ -n "${ALERT_WEBHOOK_URL}" ]; then
+            curl -sf -X POST -H "Content-Type: application/json" \
+              -d "{\"text\":\"${MSG}\"}" \
+              "${ALERT_WEBHOOK_URL}" || echo "WARNING: Failed to deliver webhook alert."
+          else
+            echo "INFO: ALERT_WEBHOOK_URL secret not configured; alert logged to job summary/console."
+          fi
 
   destroy:
     name: Terraform Destroy (Manual)
