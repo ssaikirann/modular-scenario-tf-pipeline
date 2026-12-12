@@ -118,9 +118,7 @@ module "entra_ssh_rbac" {
 module "bastion" {
   source              = "./modules/bastion"
   bastion_name        = "bas-${local.environment_prefix}"
-  pip_name            = "pip-bas-${local.environment_prefix}"
   location            = azurerm_resource_group.rg.location
   resource_group_name = azurerm_resource_group.rg.name
   bastion_subnet_id   = module.subnets.subnet_ids["AzureBastionSubnet"]
-  tags                = local.tags
 }
