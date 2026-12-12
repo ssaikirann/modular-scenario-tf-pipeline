@@ -28,3 +28,8 @@ resource "azurerm_subnet_network_security_group_association" "alpha_nsg_associat
   subnet_id                 = var.subnet_id
   network_security_group_id = azurerm_network_security_group.nsg_vm.id
 }
+
+resource "azurerm_network_interface_security_group_association" "vm_nic_nsg" {
+  network_interface_id      = module.vm_nic.nic_id
+  network_security_group_id = module.nsg.nsg_id # adjust to match your ./modules/nsg output name
+}

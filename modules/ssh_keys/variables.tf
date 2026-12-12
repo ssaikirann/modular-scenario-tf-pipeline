@@ -20,3 +20,14 @@ variable "ssh_key_rsa_bits" {
   description = "Number of RSA bits to use when generating the SSH key pair."
   default     = 4096
 }
+
+variable "secret_expiration_date" {
+  type        = string
+  description = "Expiration date for Key Vault secrets in RFC3339 format (e.g. 2027-12-12T00:00:00Z)."
+  default     = "2027-12-12T00:00:00Z"
+
+  validation {
+    condition     = can(formatdate("RFC3339", var.secret_expiration_date))
+    error_message = "secret_expiration_date must be a valid RFC3339 timestamp string (e.g., 2027-12-12T00:00:00Z)."
+  }
+}
