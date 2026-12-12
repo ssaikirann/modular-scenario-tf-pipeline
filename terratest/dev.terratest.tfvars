@@ -1,7 +1,7 @@
 resource_group_name = "rg-terratest-base"
 environment_name    = "dev"
 application_name    = "terratest-app"
-location            = "northeurope"
+location            = "East US"
 vnet_address_space  = ["10.10.0.0/16"]
 
 subnets = {
